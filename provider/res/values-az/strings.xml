@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">FM səsyazmaları</string>
-    <string name="info_toast">FM səsyazmalarının, səs yazılarını oxutması üçün media izinlərinə ehtiyacı var.</string>
-    <string name="denied_toast">FM səsyazmalarının, səs yazılarını oxutması üçün media izinlərinə ehtiyacı var. Lütfən Ayarlarda media izinlərini verin.</string>
-</resources>

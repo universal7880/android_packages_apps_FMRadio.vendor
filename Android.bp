@@ -15,37 +15,6 @@
 //
 
 android_app {
-    name: "FMRadio",
-
-    srcs: ["src/**/*.java", "platform/**/*.java"],
-
-    certificate: "platform",
-    platform_apis: true,
-    privileged: true,
-
-    jni_libs: ["libfmjni"],
-
-    required: [
-        "privapp_whitelist_com.android.fmradio.xml",
-        "FmRecordingsProvider",
-    ],
-    static_libs: ["androidx.cardview_cardview"],
-
-    optimize: {
-        enabled: false,
-    },
-
-    aaptflags: ["--auto-add-overlay"],
-}
-
-prebuilt_etc {
-    name: "privapp_whitelist_com.android.fmradio.xml",
-
-    src: "privapp_whitelist_com.android.fmradio.xml",
-    relative_install_path: "permissions",
-}
-
-android_app {
     name: "FMRadio.vendor",
     enabled: select(soong_config_variable("fmradio", "vendor"), {
         true: true,
