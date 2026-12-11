@@ -1605,7 +1605,7 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
 
         if (null == mNotificationBuilder) {
             mNotificationBuilder = new Notification.Builder(mContext, CHANNEL_ID);
-            mNotificationBuilder.setSmallIcon(R.mipmap.ic_launcher);
+            mNotificationBuilder.setSmallIcon(R.drawable.ic_fm_notification);
             mNotificationBuilder.setShowWhen(false);
             mNotificationBuilder.setAutoCancel(false);
             mNotificationBuilder.setCategory(Notification.CATEGORY_TRANSPORT);
@@ -1639,6 +1639,7 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
             stationName = getString(R.string.app_name);
         }
         mMediaSession.setMetadata(new MediaMetadata.Builder()
+                .putBitmap(MediaMetadata.METADATA_KEY_ART, largeIcon)
                 .putString(MediaMetadata.METADATA_KEY_TITLE, stationName)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, radioText)
                 .putString(MediaMetadata.METADATA_KEY_ALBUM,

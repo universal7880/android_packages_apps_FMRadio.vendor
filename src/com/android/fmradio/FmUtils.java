@@ -20,13 +20,14 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.os.Environment;
 import android.os.StatFs;
 import android.preference.PreferenceManager;
 import android.util.Log;
-import android.view.View.MeasureSpec;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import java.text.DecimalFormat;
 import java.util.Locale;
@@ -238,32 +239,99 @@ public class FmUtils {
      * @param text The frequency text
      * @return The large icon bitmap with frequency text
      */
-    public static Bitmap createNotificationLargeIcon(Context c, String text) {
-        Resources res = c.getResources();
-        int width = (int) res.getDimension(android.R.dimen.notification_large_icon_width);
-        int height = (int) res.getDimension(android.R.dimen.notification_large_icon_height);
-        LinearLayout iconLayout = new LinearLayout(c);
-        iconLayout.setOrientation(LinearLayout.VERTICAL);
-        iconLayout.setBackgroundColor(c.getResources().getColor(R.color.theme_primary_color));
-        iconLayout.setDrawingCacheEnabled(true);
-        iconLayout.layout(0, 0, width, height);
-        TextView iconText = new TextView(c);
-        iconText.setTextSize(24.0f);
-        iconText.setTextColor(res.getColor(R.color.theme_title_color));
-        iconText.setText(text);
-        iconText.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
-                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-        int left = (int) ((width - iconText.getMeasuredWidth()) * 0.5);
-        int top = (int) ((height - iconText.getMeasuredHeight()) * 0.5);
-        iconText.layout(left, top, iconText.getMeasuredWidth() + left,
-                iconText.getMeasuredHeight() + top);
-        iconLayout.addView(iconText);
-        iconLayout.layout(0, 0, width, height);
+    private static Bitmap sArtwork;
+    private static String sArtworkFrequency;
+    private static int sArtworkBackground;
+    private static int sArtworkForeground;
 
-        iconLayout.buildDrawingCache();
-        Bitmap largeIcon = Bitmap.createBitmap(iconLayout.getDrawingCache());
-        iconLayout.destroyDrawingCache();
-        return largeIcon;
+    public static synchronized Bitmap createNotificationLargeIcon(
+            Context c, String text) {
+        Resources res = c.getResources();
+
+        int background = res.getColor(R.color.fm_header, null);
+        int foreground = res.getColor(R.color.fm_on_header, null);
+
+        if (sArtwork != null
+                && text.equals(sArtworkFrequency)
+                && background == sArtworkBackground
+                && foreground == sArtworkForeground) {
+            return sArtwork;
+        }
+
+        final int size = 384;
+
+        Bitmap artwork = Bitmap.createBitmap(
+                size, size, Bitmap.Config.ARGB_8888);
+
+        Canvas canvas = new Canvas(artwork);
+        canvas.drawColor(background);
+
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        // Subtle radio wave motif.
+        paint.setColor(foreground);
+        paint.setAlpha(20);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(2f);
+
+        for (int i = 0; i < 5; i++) {
+            float radius = 75f + i * 42f;
+            canvas.drawArc(
+                    new RectF(
+                            size - radius,
+                            -radius,
+                            size + radius,
+                            radius),
+                    90f, 90f, false, paint);
+        }
+
+        paint.setStyle(Paint.Style.FILL);
+        paint.setAlpha(255);
+        paint.setTextAlign(Paint.Align.CENTER);
+
+        // Frequency label centered between transport controls.
+        final float baseline = 267f;
+        final float center = size / 2f;
+
+        paint.setTextAlign(Paint.Align.LEFT);
+        paint.setTypeface(Typeface.create(
+                "sans-serif-medium", Typeface.NORMAL));
+        paint.setTextSize(20f);
+        paint.setAlpha(255);
+
+        float frequencyWidth = paint.measureText(text);
+
+        paint.setTypeface(Typeface.create(
+                "sans-serif", Typeface.NORMAL));
+        paint.setTextSize(14f);
+
+        float unitWidth = paint.measureText("MHz");
+        final float gap = 5f;
+
+        float left = center -
+                (frequencyWidth + gap + unitWidth) / 2f;
+
+        paint.setTypeface(Typeface.create(
+                "sans-serif-medium", Typeface.NORMAL));
+        paint.setTextSize(20f);
+        canvas.drawText(text, left, baseline, paint);
+
+        paint.setTypeface(Typeface.create(
+                "sans-serif", Typeface.NORMAL));
+        paint.setTextSize(14f);
+        paint.setAlpha(220);
+
+        canvas.drawText("MHz",
+                left + frequencyWidth + gap,
+                baseline, paint);
+
+        // Cache until frequency or dynamic colors change.
+        sArtwork = artwork;
+        sArtworkFrequency = text;
+        sArtworkBackground = background;
+        sArtworkForeground = foreground;
+
+        return artwork;
     }
 
     /**
