@@ -59,15 +59,16 @@
                 android:layout_alignParentLeft="true"
                 android:layout_alignParentTop="true"
                 android:alpha="0.87"
-                android:fontFamily="sans-serif-light"
+                android:fontFamily="sans-serif"
                 android:gravity="left"
                 android:paddingLeft="16dip"
                 android:paddingTop="64dip"
-                android:textColor="@color/white_color"
+                android:textColor="@color/fm_on_header"
                 android:textSize="@dimen/station_value_size" />
 
             <TextView
                 android:id="@+id/station_name"
+                android:fontFamily="sans-serif-medium"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_alignParentLeft="true"
@@ -77,7 +78,7 @@
                 android:gravity="left"
                 android:paddingLeft="16dip"
                 android:singleLine="true"
-                android:textColor="@color/white_color"
+                android:textColor="@color/fm_on_header"
                 android:textSize="@dimen/station_name_size" />
 
             <TextView
@@ -92,7 +93,7 @@
                 android:marqueeRepeatLimit="marquee_forever"
                 android:paddingLeft="16dip"
                 android:singleLine="true"
-                android:textColor="@color/white_color"
+                android:textColor="@color/fm_on_header"
                 android:textSize="@dimen/station_rds_size" />
 
             <LinearLayout
@@ -158,7 +159,7 @@
                         android:background="@drawable/circle_button"
                         android:contentDescription="@string/talk_add_favorite"
                         android:enabled="false"
-                        android:src="@drawable/btn_fm_favorite_off" />
+                        android:src="@drawable/btn_fm_favorite_off_selector" />
                 </LinearLayout>
 
                 <LinearLayout

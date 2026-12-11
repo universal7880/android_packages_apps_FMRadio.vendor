@@ -1,0 +1,48 @@
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.Material">
+        <item name="android:colorPrimary">@color/fm_header</item>
+        <item name="android:colorPrimaryDark">@color/fm_header</item>
+        <item name="android:colorAccent">@color/fm_accent</item>
+        <item name="android:alertDialogTheme">@style/FmDialogTheme</item>
+        <item name="android:popupMenuStyle">@style/FmPopupMenuStyle</item>
+        <item name="android:windowBackground">@color/fm_surface</item>
+        <item name="android:statusBarColor">@color/fm_header</item>
+        <item name="android:navigationBarColor">@color/fm_surface</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:actionOverflowButtonStyle">@style/FmOverflowButtonStyle</item>
+    </style>
+
+    <style name="LightTheme" parent="@android:style/Theme.Material">
+        <item name="android:colorPrimary">@color/fm_surface</item>
+        <item name="android:colorPrimaryDark">@color/fm_surface</item>
+        <item name="android:colorAccent">@color/fm_accent</item>
+        <item name="android:alertDialogTheme">@style/FmDialogTheme</item>
+        <item name="android:popupMenuStyle">@style/FmPopupMenuStyle</item>
+        <item name="android:windowBackground">@color/fm_surface</item>
+        <item name="android:statusBarColor">@color/fm_surface</item>
+        <item name="android:navigationBarColor">@color/fm_surface</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+
+    <style name="FmOverflowButtonStyle"
+        parent="@android:style/Widget.Material.ActionButton.Overflow">
+        <item name="android:src">@drawable/ic_menu_moreoverflow_material</item>
+    </style>
+    <style name="FmDialogTheme"
+        parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/fm_dialog_background</item>
+        <item name="android:colorAccent">@color/fm_accent</item>
+        <item name="android:textColorPrimary">@color/fm_on_surface</item>
+        <item name="android:colorControlNormal">@color/fm_on_surface</item>
+    </style>
+
+    <style name="FmPopupMenuStyle"
+        parent="@android:style/Widget.Material.PopupMenu">
+        <item name="android:popupBackground">@drawable/fm_popup_background</item>
+    </style>
+</resources>

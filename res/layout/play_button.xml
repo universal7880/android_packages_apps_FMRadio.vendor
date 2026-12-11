@@ -27,13 +27,13 @@
         android:layout_width="@dimen/play_button_height"
         android:layout_height="@dimen/play_button_height"
         android:gravity="center"
-        android:background="@drawable/fb_red" >
+        android:background="@drawable/fm_play_container" >
 
         <ImageButton
             android:id="@+id/play_button"
             android:layout_width="56dip"
             android:layout_height="56dip"
-            android:background="@drawable/circle_button"
+            android:background="@drawable/fm_play_button_ripple"
             android:contentDescription="@string/fm_turn_on"
             android:src="@drawable/btn_fm_start_selector" />
     </LinearLayout>

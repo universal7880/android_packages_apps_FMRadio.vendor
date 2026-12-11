@@ -341,12 +341,12 @@ public class FmFavoriteActivity extends Activity {
                 viewHolder.mStationRdsView.setText(rds);
                 if (0 == isFavorite) {
                     viewHolder.mStationTypeView.setImageResource(R.drawable.btn_fm_favorite_off);
-                    viewHolder.mStationTypeView.setColorFilter(Color.BLACK,
+                    viewHolder.mStationTypeView.setColorFilter(getResources().getColor(R.color.fm_on_surface, null),
                             PorterDuff.Mode.SRC_ATOP);
                     viewHolder.mStationTypeView.setAlpha(0.54f);
                 } else {
                     viewHolder.mStationTypeView.setImageResource(R.drawable.btn_fm_favorite_on);
-                    viewHolder.mStationTypeView.setColorFilter(null);
+                    viewHolder.mStationTypeView.setColorFilter(getResources().getColor(R.color.fm_accent, null));
                     viewHolder.mStationTypeView.setAlpha(1.0f);
                 }
 

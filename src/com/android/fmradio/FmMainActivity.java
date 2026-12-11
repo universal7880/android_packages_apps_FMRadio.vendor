@@ -19,7 +19,9 @@ package com.android.fmradio;
 import java.lang.reflect.Field;
 
 import android.Manifest;
+import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.graphics.drawable.GradientDrawable;
 import android.app.FragmentManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
@@ -135,6 +137,9 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
     private LinearLayout mNoEarphoneTextLayout = null;
 
     private LinearLayout mBtnPlayInnerContainer = null;
+    private ValueAnimator mPlayShapeAnimator;
+    private GradientDrawable mPlayShapeDrawable;
+    private float mPlayShapeTarget;
 
     private LinearLayout mBtnPlayContainer = null;
 
@@ -1101,9 +1106,43 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
         mButtonPlay.setImageResource((isPowerUp
                 ? R.drawable.btn_fm_stop_selector
                 : R.drawable.btn_fm_start_selector));
-        Resources r = getResources();
-        mBtnPlayInnerContainer.setBackground(r.getDrawable(R.drawable.fb_red));
+        updatePlayButtonShape(isPowerUp);
         mScroller.refreshPlayIndicator(mCurrentStation, isPowerUp);
+    }
+
+    private void updatePlayButtonShape(boolean playing) {
+        GradientDrawable shape = (GradientDrawable)
+                mBtnPlayInnerContainer.getBackground().mutate();
+
+        float density = getResources().getDisplayMetrics().density;
+        float target = (playing ? 22f : 32f) * density;
+
+        if (mPlayShapeDrawable == shape
+                && mPlayShapeAnimator != null
+                && mPlayShapeAnimator.isRunning()
+                && mPlayShapeTarget == target) {
+            return;
+        }
+
+        if (mPlayShapeAnimator != null) {
+            mPlayShapeAnimator.cancel();
+        }
+
+        mPlayShapeDrawable = shape;
+        mPlayShapeTarget = target;
+
+        float current = shape.getCornerRadius();
+
+        if (current == target || !mBtnPlayInnerContainer.isLaidOut()) {
+            shape.setCornerRadius(target);
+            return;
+        }
+
+        mPlayShapeAnimator = ValueAnimator.ofFloat(current, target);
+        mPlayShapeAnimator.setDuration(220);
+        mPlayShapeAnimator.addUpdateListener(animation ->
+                shape.setCornerRadius((float) animation.getAnimatedValue()));
+        mPlayShapeAnimator.start();
     }
 
     private void refreshPopupMenuItem(boolean enabled) {

@@ -16,10 +16,10 @@
 -->
 
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="@color/theme_primarydark_color" >
+    android:color="@color/fm_surface_ripple" >
     <item android:id="@android:id/mask">
         <shape android:shape="oval">
-            <solid android:color="@color/theme_primarydark_color" />
+            <solid android:color="@color/fm_surface_ripple" />
             <corners android:radius="90dp"/>
         </shape>
     </item>

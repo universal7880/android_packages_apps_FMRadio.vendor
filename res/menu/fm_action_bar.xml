@@ -24,6 +24,7 @@
     <item android:id="@+id/fm_headset"
           android:showAsAction ="always"
           android:icon="@drawable/btn_fm_headset_selector"
+          android:iconTint="@color/fm_control_tint"
           android:enabled="true">
           <menu>
               <group android:checkableBehavior="single">

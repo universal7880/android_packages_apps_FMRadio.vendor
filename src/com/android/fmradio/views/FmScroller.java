@@ -792,13 +792,14 @@ public class FmScroller extends FrameLayout {
                     } else {
                         viewHolder.mPlayIndicator.stopAnimation();
                     }
-                    viewHolder.mStationFreq.setTextColor(Color.parseColor("#607D8B"));
+                    viewHolder.mStationFreq.setTextColor(
+                            getResources().getColor(R.color.fm_accent, null));
                     viewHolder.mStationFreq.setAlpha(1f);
                     viewHolder.mStationName.setMaxLines(1);
                 } else {
                     viewHolder.mPlayIndicator.setVisibility(View.GONE);
                     viewHolder.mPlayIndicator.stopAnimation();
-                    viewHolder.mStationFreq.setTextColor(Color.parseColor("#000000"));
+                    viewHolder.mStationFreq.setTextColor(getResources().getColor(R.color.fm_on_surface, null));
                     viewHolder.mStationFreq.setAlpha(0.87f);
                     viewHolder.mStationName.setMaxLines(2);
                 }
@@ -1289,7 +1290,7 @@ public class FmScroller extends FrameLayout {
                         mFmDescriptionTextSizeRate);
                 mFmDescriptionText.setTextSize(newTextSize / mDensity);
                 boolean reachTop = (mSecondTargetHeight == getHeaderHeight());
-                mFmDescriptionText.setTextColor(reachTop ? Color.WHITE
+                mFmDescriptionText.setTextColor(reachTop ? getResources().getColor(R.color.fm_on_header, null)
                         : getResources().getColor(R.color.text_fm_color));
                 mFmDescriptionText.setAlpha(reachTop ? 0.87f : 1.0f);
 

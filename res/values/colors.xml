@@ -18,15 +18,15 @@
     <!-- Color of the selected tab underline -->
     <color name="white_color">#FFFFFF</color>
     <color name="black_color">#000000</color>
-    <color name="floating_action_button_icon_color">@color/white_color</color>
-    <color name="fm_main_color">#004466</color>
-    <color name="theme_title_color">#DEFFFFFF</color>
-    <color name="theme_primarydark_color">#455A64</color>
-    <color name="theme_primary_color">#607D8B</color>
-    <color name="theme_windowBackground">#607D8B</color>
+    <color name="floating_action_button_icon_color">@color/fm_on_accent</color>
+    <color name="fm_main_color">@color/fm_accent</color>
+    <color name="theme_title_color">@color/fm_on_surface</color>
+    <color name="theme_primarydark_color">@color/fm_surface</color>
+    <color name="theme_primary_color">@color/fm_surface</color>
+    <color name="theme_windowBackground">@color/fm_header</color>
     <color name="floating_action_button_touch_tint">#80ffffff</color>
-    <color name="actionbar_overflow_title_color">#DE000000</color>
-    <color name="actionbar_overflow_title_disabled_color">#33000000</color>
+    <color name="actionbar_overflow_title_color">@color/fm_on_surface</color>
+    <color name="actionbar_overflow_title_disabled_color">@color/fm_on_surface</color>
     <!-- FM main page text color -->
-    <color name="text_fm_color">#CFD8DC</color>
+    <color name="text_fm_color">@color/fm_on_header</color>
 </resources>

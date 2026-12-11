@@ -84,7 +84,7 @@ public final class FmVisualizerView extends View {
     }
 
     private void init() {
-        mPaint.setColor(0xff607d8b);
+        mPaint.setColor(getResources().getColor(com.android.fmradio.R.color.fm_accent, null));
         mPaint.setAntiAlias(true);
         mPaint.setStrokeWidth(0.3f);
         mPaint.setStrokeCap(Paint.Cap.ROUND);

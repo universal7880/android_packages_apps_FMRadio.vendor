@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fm_surface">#141318</color>
+    <color name="fm_on_surface">#E6E1E5</color>
+    <color name="fm_card">#25242A</color>
+    <color name="fm_header">#343D61</color>
+    <color name="fm_on_header">#DFE3FF</color>
+    <color name="fm_accent">#BBC5FF</color>
+    <color name="fm_on_accent">#252F60</color>
+</resources>
