@@ -36,6 +36,7 @@ import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.media.AudioManager;
 import android.media.AudioManager.OnAudioFocusChangeListener;
+import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.net.Uri;
@@ -551,9 +552,6 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
     private boolean playFrequency(float frequency) {
         mCurrentStation = FmUtils.computeStation(frequency);
         FmStation.setCurrentStation(mContext, mCurrentStation);
-        // Add notification to the title bar.
-        updatePlayingNotification();
-
         // Start the RDS thread if RDS is supported.
         if (isRdsSupported()) {
             startRdsThread();
@@ -571,6 +569,9 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
 
         setRds(true);
         setMute(false);
+
+        updateMediaPlaybackState(PlaybackState.STATE_PLAYING);
+        updatePlayingNotification();
 
         return (mPowerStatus == POWER_UP);
     }
@@ -607,6 +608,7 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
         setMute(true);
         setRds(false);
         enableFmAudio(false);
+        updateMediaPlaybackState(PlaybackState.STATE_STOPPED);
 
         if (!FmNative.powerDown(0)) {
 
@@ -1177,15 +1179,44 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
         mMediaSession.setActive(true);
         mMediaSession.setCallback(new MediaSession.Callback() {
             @Override
+            public void onPlay() {
+                if (mPowerStatus == POWER_DOWN) {
+                    powerUpAsync(FmUtils.computeFrequency(getFrequency()));
+                }
+            }
+
+            @Override
+            public void onPause() {
+                if (mPowerStatus != POWER_DOWN) {
+                    powerDownAsync();
+                }
+            }
+
+            @Override
+            public void onStop() {
+                onPause();
+            }
+
+            @Override
+            public void onSkipToNext() {
+                if (mPowerStatus == POWER_UP) {
+                    seekStationAsync(FmUtils.computeFrequency(mCurrentStation), true);
+                }
+            }
+
+            @Override
+            public void onSkipToPrevious() {
+                if (mPowerStatus == POWER_UP) {
+                    seekStationAsync(FmUtils.computeFrequency(mCurrentStation), false);
+                }
+            }
+
+            @Override
             public boolean onMediaButtonEvent(Intent mediaButtonIntent) {
                 return listener.handleIntent(mediaButtonIntent);
             }
         });
-        mMediaSession.setPlaybackState(new PlaybackState.Builder().setActions(
-                PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY
-                | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_STOP
-                | PlaybackState.ACTION_REWIND | PlaybackState.ACTION_SKIP_TO_PREVIOUS
-                | PlaybackState.ACTION_SKIP_TO_NEXT).build());
+        updateMediaPlaybackState(PlaybackState.STATE_STOPPED);
         PowerManager powerManager = (PowerManager) getSystemService(Context.POWER_SERVICE);
         mWakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, TAG);
         mWakeLock.setReferenceCounted(false);
@@ -1468,6 +1499,20 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
         return mFmRecorder;
     }
 
+    private void updateMediaPlaybackState(int state) {
+        if (mMediaSession == null) {
+            return;
+        }
+        mMediaSession.setPlaybackState(new PlaybackState.Builder()
+                .setActions(PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY
+                        | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_STOP
+                        | PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                        | PlaybackState.ACTION_SKIP_TO_NEXT)
+                .setState(state, PlaybackState.PLAYBACK_POSITION_UNKNOWN,
+                        state == PlaybackState.STATE_PLAYING ? 1.0f : 0.0f)
+                .build());
+    }
+
     /**
      * Show notification
      */
@@ -1524,7 +1569,11 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
             mNotificationBuilder = new Notification.Builder(mContext, CHANNEL_ID);
             mNotificationBuilder.setSmallIcon(R.mipmap.ic_launcher);
             mNotificationBuilder.setShowWhen(false);
-            mNotificationBuilder.setAutoCancel(true);
+            mNotificationBuilder.setAutoCancel(false);
+            mNotificationBuilder.setCategory(Notification.CATEGORY_TRANSPORT);
+            mNotificationBuilder.setStyle(new Notification.MediaStyle()
+                    .setMediaSession(mMediaSession.getSessionToken())
+                    .setShowActionsInCompactView(0, 1, 2));
 
             Intent intent = new Intent(FM_SEEK_PREVIOUS);
             intent.setClass(mContext, FmService.class);
@@ -1551,6 +1600,13 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
         if (TextUtils.isEmpty(stationName)) {
             stationName = getString(R.string.app_name);
         }
+        mMediaSession.setMetadata(new MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, stationName)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, radioText)
+                .putString(MediaMetadata.METADATA_KEY_ALBUM,
+                        FmUtils.formatStation(mCurrentStation))
+                .build());
+        mMediaSession.setSessionActivity(pAIntent);
         mNotificationBuilder.setContentTitle(stationName);
         // If radio text is "" or null, we also need to update notification.
         mNotificationBuilder.setContentText(radioText);
