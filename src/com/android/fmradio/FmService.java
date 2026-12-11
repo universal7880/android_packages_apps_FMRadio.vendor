@@ -118,7 +118,7 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
                             powerUpAsync(FmUtils.computeFrequency(getFrequency()));
                         }
                         else {
-                            powerDownAsync();
+                            powerDownAsync(true);
                         }
                         result = true;
                     }
@@ -126,7 +126,7 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
                 case KeyEvent.KEYCODE_MEDIA_PAUSE:
                     if (repeatCount == 0) {
                         if (mPowerStatus != POWER_DOWN) {
-                            powerDownAsync();
+                            powerDownAsync(true);
                             result = true;
                         }
                     }
@@ -247,6 +247,7 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
     private Context mContext = null;
     private AudioManager mAudioManager = null;
     private MediaSession mMediaSession = null;
+    private volatile boolean mMediaPaused;
     private FmAudio mAudio;
     //private MediaPlayer mFmPlayer = null;
     private WakeLock mWakeLock = null;
@@ -578,6 +579,7 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
         setRds(true);
         setMute(false);
 
+        mMediaPaused = false;
         updateMediaPlaybackState(PlaybackState.STATE_PLAYING);
         updatePlayingNotification();
 
@@ -588,6 +590,10 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
      * power down FM
      */
     public void powerDownAsync() {
+        powerDownAsync(false);
+    }
+
+    private void powerDownAsync(boolean pause) {
         // if power down Fm, should remove message first.
         // not remove all messages, because such as recorder message need
         // to execute after or before power down
@@ -596,7 +602,9 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
         mFmServiceHandler.removeMessages(FmListener.MSGID_TUNE_FINISHED);
         mFmServiceHandler.removeMessages(FmListener.MSGID_POWERDOWN_FINISHED);
         mFmServiceHandler.removeMessages(FmListener.MSGID_POWERUP_FINISHED);
-        mFmServiceHandler.sendEmptyMessage(FmListener.MSGID_POWERDOWN_FINISHED);
+        Message msg = mFmServiceHandler.obtainMessage(
+                FmListener.MSGID_POWERDOWN_FINISHED, pause ? 1 : 0, 0);
+        mFmServiceHandler.sendMessage(msg);
     }
 
     /**
@@ -605,7 +613,20 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
      * @return true if power down success
      */
     private boolean powerDown() {
+        return powerDown(false);
+    }
+
+    private boolean powerDown(boolean pause) {
+        if (pause) {
+            mPausedByTransientLossOfFocus = false;
+        }
+
         if (mPowerStatus == POWER_DOWN) {
+            if (!pause && mMediaPaused) {
+                mMediaPaused = false;
+                updateMediaPlaybackState(PlaybackState.STATE_STOPPED);
+                removeNotification();
+            }
             return true;
         }
 
@@ -616,9 +637,10 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
         setMute(true);
         setRds(false);
         enableFmAudio(false);
-        updateMediaPlaybackState(PlaybackState.STATE_STOPPED);
 
         if (!FmNative.powerDown(0)) {
+            mMediaPaused = false;
+            updateMediaPlaybackState(PlaybackState.STATE_STOPPED);
 
             if (isRdsSupported()) {
                 stopRdsThread();
@@ -635,8 +657,16 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
             stopRdsThread();
         }
         releaseWakeLock();
-        // Remove the notification in the title bar.
-        removeNotification();
+        mMediaPaused = pause;
+
+        if (pause) {
+            updateMediaPlaybackState(PlaybackState.STATE_PAUSED);
+            stopForeground(STOP_FOREGROUND_DETACH);
+            updatePlayingNotification();
+        } else {
+            updateMediaPlaybackState(PlaybackState.STATE_STOPPED);
+            removeNotification();
+        }
         return true;
     }
 
@@ -1195,14 +1225,12 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
 
             @Override
             public void onPause() {
-                if (mPowerStatus != POWER_DOWN) {
-                    powerDownAsync();
-                }
+                powerDownAsync(true);
             }
 
             @Override
             public void onStop() {
-                onPause();
+                powerDownAsync();
             }
 
             @Override
@@ -1267,6 +1295,8 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
 
     @Override
     public void onDestroy() {
+        mMediaPaused = false;
+        removeNotification();
         mAudio.setPreStop(false);
         setMute(true);
         mMediaSession.setMediaButtonReceiver(null);
@@ -1318,7 +1348,7 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         // Change the notification string.
-        if (mPowerStatus == POWER_UP) {
+        if (mPowerStatus == POWER_UP || mMediaPaused) {
             showPlayingNotification();
         }
     }
@@ -1525,7 +1555,7 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
      * Show notification
      */
     private void showPlayingNotification() {
-        if (isActivityForeground() || mIsScanning
+        if (mIsScanning
                 || (getRecorderState() == FmRecorder.STATE_RECORDING)) {
             return;
         }
@@ -1622,7 +1652,12 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
 
         Notification n = mNotificationBuilder.build();
         n.flags &= ~Notification.FLAG_NO_CLEAR;
-        startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        if (mMediaPaused) {
+            notificationManager.notify(NOTIFICATION_ID, n);
+        } else {
+            startForeground(NOTIFICATION_ID, n,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        }
     }
 
     /**
@@ -1636,14 +1671,19 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
      * Remove notification
      */
     public void removeNotification() {
-        stopForeground(true);
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        getSystemService(NotificationManager.class).cancel(NOTIFICATION_ID);
+    }
+
+    public boolean isMediaPaused() {
+        return mMediaPaused;
     }
 
     /**
      * Update notification
      */
     public void updatePlayingNotification() {
-        if (mPowerStatus == POWER_UP) {
+        if (mPowerStatus == POWER_UP || mMediaPaused) {
             showPlayingNotification();
         }
     }
@@ -2186,7 +2226,7 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
 
                 // power down
                 case FmListener.MSGID_POWERDOWN_FINISHED:
-                    handlePowerDown();
+                    handlePowerDown(msg.arg1 != 0);
                     break;
 
                 // fm exit
@@ -2368,8 +2408,12 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
      * handle power down, execute power down and call back to activity.
      */
     private void handlePowerDown() {
+        handlePowerDown(false);
+    }
+
+    private void handlePowerDown(boolean pause) {
         Bundle bundle;
-        boolean isPowerdown = powerDown();
+        boolean isPowerdown = powerDown(pause);
         bundle = new Bundle(1);
         bundle.putInt(FmListener.CALLBACK_FLAG, FmListener.MSGID_POWERDOWN_FINISHED);
         notifyActivityStateChanged(bundle);

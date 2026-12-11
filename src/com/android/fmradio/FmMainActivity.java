@@ -380,7 +380,7 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
             mService.registerFmRadioListener(mFmRadioListener);
             mService.setFmMainActivityForeground(mIsActivityForeground);
             if (FmRecorder.STATE_RECORDING != mService.getRecorderState()) {
-                mService.removeNotification();
+                mService.updatePlayingNotification();
             }
             if (!mService.isServiceInited()) {
                 mService.initService(mCurrentStation);
@@ -712,7 +712,7 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
         }
         mService.setFmMainActivityForeground(mIsActivityForeground);
         if (FmRecorder.STATE_RECORDING != mService.getRecorderState()) {
-            mService.removeNotification();
+                mService.updatePlayingNotification();
         }
         updateMenuStatus();
     }
@@ -1118,7 +1118,9 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
     @Override
     public void onBackPressed() {
         // exit fm, disable all button
-        if ((null != mService) && (mService.getPowerStatus() == FmService.POWER_DOWN)) {
+        if ((null != mService)
+                && (mService.getPowerStatus() == FmService.POWER_DOWN)
+                && !mService.isMediaPaused()) {
             refreshImageButton(false);
             refreshActionMenuItem(false);
             refreshPopupMenuItem(false);

@@ -402,7 +402,7 @@ public class FmFavoriteActivity extends Activity {
         if (null != mService) {
             mService.setFmMainActivityForeground(mIsActivityForeground);
             if (FmRecorder.STATE_RECORDING != mService.getRecorderState()) {
-                mService.removeNotification();
+                mService.updatePlayingNotification();
             }
         }
     }
@@ -553,7 +553,7 @@ public class FmFavoriteActivity extends Activity {
             mService.registerFmRadioListener(mFmRadioListener);
             mService.setFmMainActivityForeground(mIsActivityForeground);
             if (FmRecorder.STATE_RECORDING != mService.getRecorderState()) {
-                mService.removeNotification();
+                mService.updatePlayingNotification();
             }
             // FmUtils.isFirstEnterStationList() must be called at the first time.
             // After it is called, it will save status to SharedPreferences.
