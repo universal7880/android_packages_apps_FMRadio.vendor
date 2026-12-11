@@ -1175,7 +1175,7 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
         mMediaSession = new MediaSession(mContext, TAG);
         Intent i = new Intent(this, FMMediaButtonIntentReceiver.class)
                 .setFlags(Intent.FLAG_RECEIVER_FOREGROUND);
-        mMediaSession.setMediaButtonReceiver(PendingIntent.getBroadcast(this, 0, i, 0));
+        mMediaSession.setMediaButtonReceiver(PendingIntent.getBroadcast(this, 0, i, PendingIntent.FLAG_MUTABLE));
         mMediaSession.setActive(true);
         mMediaSession.setCallback(new MediaSession.Callback() {
             @Override

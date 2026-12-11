@@ -27,7 +27,7 @@ android_app {
     rename_resources_package: false,
     sdk_version: "current",
     min_sdk_version: "30",
-    target_sdk_version: "30",
+    target_sdk_version: "33",
 
     srcs: [
         "src/**/*.java",

@@ -33,6 +33,7 @@ import android.content.res.Resources;
 import android.database.Cursor;
 import android.media.AudioManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
@@ -74,6 +75,7 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
     public static final int REQUEST_CODE_RECORDING = 2;
 
     private static final int PERMISSION_REQUEST_POWER_ON = 100;
+    private static final int PERMISSION_REQUEST_NOTIFICATIONS = 101;
 
     // Extra for result of request REQUEST_CODE_RECORDING
     public static final String EXTRA_RESULT_STRING = "result_string";
@@ -539,6 +541,19 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
             }
         };
         mScroller.registerListener(mEventListener);
+
+        if (savedInstanceState == null
+                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED
+                && !getPreferences(MODE_PRIVATE)
+                        .getBoolean("notification_permission_requested", false)) {
+            getPreferences(MODE_PRIVATE).edit()
+                    .putBoolean("notification_permission_requested", true).apply();
+            requestPermissions(
+                    new String[] {Manifest.permission.POST_NOTIFICATIONS},
+                    PERMISSION_REQUEST_NOTIFICATIONS);
+        }
     }
 
     @Override
@@ -1266,6 +1281,10 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions,
             int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == PERMISSION_REQUEST_NOTIFICATIONS) {
+            return;
+        }
         boolean granted = true;
         boolean mShowPermission = true;
         if (permissions.length <= 0 || grantResults.length <= 0) {
