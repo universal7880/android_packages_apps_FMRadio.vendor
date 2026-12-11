@@ -556,8 +556,16 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
 
             @Override
             public void onPlay(int frequency) {
-                if (frequency != 0 && (mService.getPowerStatus() == FmService.POWER_UP)) {
+                if (mService == null || !FmUtils.isValidStation(frequency)
+                        || !isAntennaAvailable()) {
+                    return;
+                }
+
+                if (mService.getPowerStatus() == FmService.POWER_UP) {
                     tuneStation(frequency);
+                } else if (mService.getPowerStatus() == FmService.POWER_DOWN) {
+                    mCurrentStation = frequency;
+                    powerUpFm();
                 }
             }
         };
