@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fm_album_artwork">Album artwork</string>
+    <string name="fm_album_artwork_notice">Album artwork uses RDS info to find covers online when available.</string>
+</resources>

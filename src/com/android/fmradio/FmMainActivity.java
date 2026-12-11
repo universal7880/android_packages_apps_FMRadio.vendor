@@ -801,6 +801,7 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
         mMenuItemRecordList = menu.findItem(R.id.fm_record_list);
         mMenuItemStartRecord.setVisible(FmAudio.RECORDING_SUPPORTED);
         mMenuItemRecordList.setVisible(FmAudio.RECORDING_SUPPORTED);
+        menu.findItem(R.id.fm_album_artwork).setChecked(FmArtworkProvider.isEnabled(this));
         return true;
     }
 
@@ -812,6 +813,10 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
      */
     @Override
     public boolean onPrepareOptionsMenu(Menu menu) {
+        MenuItem artwork = menu.findItem(R.id.fm_album_artwork);
+        if (artwork != null) {
+            artwork.setChecked(FmArtworkProvider.isEnabled(this));
+        }
         if (null == mService) {
             Log.d(TAG, "onPrepareOptionsMenu, mService is null");
             return true;
@@ -841,6 +846,24 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         switch (item.getItemId()) {
+            case R.id.fm_album_artwork:
+                boolean enabled = !FmArtworkProvider.isEnabled(this);
+                FmArtworkProvider.setEnabled(this, enabled);
+                item.setChecked(enabled);
+
+                if (enabled && !getPreferences(MODE_PRIVATE)
+                        .getBoolean("album_artwork_notice", false)) {
+                    getPreferences(MODE_PRIVATE).edit()
+                            .putBoolean("album_artwork_notice", true)
+                            .apply();
+
+                    Toast.makeText(mContext, R.string.fm_album_artwork_notice, Toast.LENGTH_LONG).show();
+                }
+                if (mService != null) {
+                    mService.onArtworkPreferenceChanged();
+                }
+                return true;
+
             case android.R.id.home:
                 onBackPressed();
                 break;

@@ -247,6 +247,9 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
     private Context mContext = null;
     private AudioManager mAudioManager = null;
     private MediaSession mMediaSession = null;
+    private FmArtworkProvider mArtworkProvider;
+    // Do not use persisted RDS text from a previous listening session for lookups.
+    private volatile String mArtworkRadioText = "";
     private volatile boolean mMediaPaused;
     private FmAudio mAudio;
     //private MediaPlayer mFmPlayer = null;
@@ -559,6 +562,7 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
     }
 
     private boolean playFrequency(float frequency) {
+        mArtworkRadioText = "";
         mCurrentStation = FmUtils.computeStation(frequency);
         FmStation.setCurrentStation(mContext, mCurrentStation);
         // Start the RDS thread if RDS is supported.
@@ -696,8 +700,9 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
             setRds(false);
             boolean bRet = FmNative.tune(frequency);
             if (bRet) {
-                setRds(true);
+                mArtworkRadioText = "";
                 mCurrentStation = FmUtils.computeStation(frequency);
+                setRds(true);
                 FmStation.setCurrentStation(mContext, mCurrentStation);
                 updatePlayingNotification();
             }
@@ -1205,6 +1210,7 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
     public void onCreate() {
         super.onCreate();
         mContext = getApplicationContext();
+        mArtworkProvider = new FmArtworkProvider(mContext, this::updatePlayingNotification);
         mAudioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         mMediaButtonIntentReceiver.setMediaHandleListener(listener);
         IntentFilter filter = new IntentFilter(Intent.ACTION_MEDIA_BUTTON);
@@ -1295,6 +1301,9 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
 
     @Override
     public void onDestroy() {
+        if (mArtworkProvider != null) {
+            mArtworkProvider.close();
+        }
         mMediaPaused = false;
         removeNotification();
         mAudio.setPreStop(false);
@@ -1385,6 +1394,7 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
                         break;
                     }
 
+                    int rdsStation = mCurrentStation;
                     int iRdsEvents = FmNative.readRds();
                     if (iRdsEvents != 0) {
                         Log.d(TAG, "startRdsThread, is rds events: " + iRdsEvents);
@@ -1415,9 +1425,11 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
 
                     if (RDS_EVENT_LAST_RADIOTEXT == (RDS_EVENT_LAST_RADIOTEXT & iRdsEvents)) {
                         byte[] byteLRText = FmNative.getLrText();
-                        if (null != byteLRText) {
+                        if (null != byteLRText && rdsStation == mCurrentStation
+                                && !mIsSeeking && !mIsScanning && mPowerStatus == POWER_UP) {
                             String rds = new String(byteLRText).trim();
-                            boolean rtChanged = !mRtTextString.equals(rds);
+                            boolean rtChanged = !mRtTextString.equals(rds)
+                                    || !mArtworkRadioText.equals(rds);
                             ContentValues values = null;
                             if (FmStation.isStationExist(mContext, mCurrentStation)) {
                                 values = new ContentValues(1);
@@ -1430,6 +1442,9 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
                                 FmStation.insertStationToDb(mContext, values);
                             }
                             setLRText(rds);
+                            if (rdsStation == mCurrentStation) {
+                                mArtworkRadioText = rds;
+                            }
                             if (rtChanged) {
                                 updatePlayingNotification();
                             }
@@ -1633,6 +1648,11 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
         mNotificationBuilder.setContentIntent(pAIntent);
         Bitmap largeIcon = FmUtils.createNotificationLargeIcon(mContext,
                 FmUtils.formatStation(mCurrentStation));
+        Bitmap albumArt = mArtworkProvider == null ? null : mArtworkProvider.getArtwork(
+                mCurrentStation, mArtworkRadioText, mPowerStatus == POWER_UP && !mMediaPaused);
+        if (albumArt != null) {
+            largeIcon = albumArt;
+        }
         mNotificationBuilder.setLargeIcon(largeIcon);
         // Show FM Radio if empty
         if (TextUtils.isEmpty(stationName)) {
@@ -1672,8 +1692,19 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
      * Remove notification
      */
     public void removeNotification() {
+        if (mArtworkProvider != null) {
+            mArtworkProvider.reset();
+        }
+        mArtworkRadioText = "";
         stopForeground(STOP_FOREGROUND_REMOVE);
         getSystemService(NotificationManager.class).cancel(NOTIFICATION_ID);
+    }
+
+    public void onArtworkPreferenceChanged() {
+        if (mArtworkProvider != null) {
+            mArtworkProvider.reset();
+        }
+        updatePlayingNotification();
     }
 
     public boolean isMediaPaused() {
