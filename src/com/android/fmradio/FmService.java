@@ -336,12 +336,6 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
                  */
                 mFmServiceHandler.removeCallbacksAndMessages(null);
                 exitFm();
-                // screen on, if FM play, open rds
-            } else if (Intent.ACTION_SCREEN_ON.equals(action)) {
-                setRdsAsync(true);
-                // screen off, if FM play, close rds
-            } else if (Intent.ACTION_SCREEN_OFF.equals(action)) {
-                setRdsAsync(false);
                 // switch antenna when headset plug in or plug out
             } else if (Intent.ACTION_HEADSET_PLUG.equals(action)) {
                 // switch antenna should not impact audio focus status
@@ -1245,8 +1239,6 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
         IntentFilter filter = new IntentFilter();
         filter.addAction(SOUND_POWER_DOWN_MSG);
         filter.addAction(Intent.ACTION_SHUTDOWN);
-        filter.addAction(Intent.ACTION_SCREEN_ON);
-        filter.addAction(Intent.ACTION_SCREEN_OFF);
         filter.addAction(Intent.ACTION_HEADSET_PLUG);
         mBroadcastReceiver = new FmServiceBroadcastReceiver();
         registerReceiver(mBroadcastReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
@@ -1358,9 +1350,7 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
                         byte[] bytePS = FmNative.getPs();
                         if (null != bytePS) {
                             String ps = new String(bytePS).trim();
-                            if (!mPsString.equals(ps)) {
-                                updatePlayingNotification();
-                            }
+                            boolean psChanged = !mPsString.equals(ps);
                             ContentValues values = null;
                             if (FmStation.isStationExist(mContext, mCurrentStation)) {
                                 values = new ContentValues(1);
@@ -1373,6 +1363,9 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
                                 FmStation.insertStationToDb(mContext, values);
                             }
                             setPs(ps);
+                            if (psChanged) {
+                                updatePlayingNotification();
+                            }
                         }
                     }
 
@@ -1380,10 +1373,7 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
                         byte[] byteLRText = FmNative.getLrText();
                         if (null != byteLRText) {
                             String rds = new String(byteLRText).trim();
-                            if (!mRtTextString.equals(rds)) {
-                                updatePlayingNotification();
-                            }
-                            setLRText(rds);
+                            boolean rtChanged = !mRtTextString.equals(rds);
                             ContentValues values = null;
                             if (FmStation.isStationExist(mContext, mCurrentStation)) {
                                 values = new ContentValues(1);
@@ -1394,6 +1384,10 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
                                 values.put(Station.FREQUENCY, mCurrentStation);
                                 values.put(Station.RADIO_TEXT, rds);
                                 FmStation.insertStationToDb(mContext, values);
+                            }
+                            setLRText(rds);
+                            if (rtChanged) {
+                                updatePlayingNotification();
                             }
                         }
                     }
