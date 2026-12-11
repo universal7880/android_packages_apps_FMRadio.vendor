@@ -32,6 +32,9 @@ import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.database.Cursor;
 import android.media.AudioManager;
+import android.media.MediaRouter2;
+import android.media.AudioDeviceCallback;
+import android.media.AudioDeviceInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -68,6 +71,18 @@ import com.android.fmradio.views.FmScroller.EventListener;
 public class FmMainActivity extends Activity implements FmFavoriteEditDialog.EditFavoriteListener {
     // Logging
     private static final String TAG = "FmMainActivity";
+
+    private final AudioDeviceCallback outputDeviceCallback = new AudioDeviceCallback() {
+        @Override
+        public void onAudioDevicesAdded(AudioDeviceInfo[] devices) {
+            invalidateOptionsMenu();
+        }
+
+        @Override
+        public void onAudioDevicesRemoved(AudioDeviceInfo[] devices) {
+            invalidateOptionsMenu();
+        }
+    };
 
     // Request code
     private static final int REQUEST_CODE_FAVORITE = 1;
@@ -328,7 +343,7 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
 
                 case FmListener.LISTEN_SPEAKER_MODE_CHANGED:
                     bundle = msg.getData();
-                    boolean isSpeakerMode = bundle.getBoolean(FmListener.KEY_IS_SPEAKER_MODE);
+                    invalidateOptionsMenu();
                     break;
 
                 case FmListener.LISTEN_RECORDSTATE_CHANGED:
@@ -510,6 +525,7 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
         initUiComponent();
         registerButtonClickListener();
         mAudioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        mAudioManager.registerAudioDeviceCallback(outputDeviceCallback, null);
 
         mScroller = (FmScroller) findViewById(R.id.multiscroller);
         mScroller.initialize();
@@ -752,6 +768,7 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
         }
         mScroller.closeAdapterCursor();
         mScroller.unregisterListener(mEventListener);
+        mAudioManager.unregisterAudioDeviceCallback(outputDeviceCallback);
         super.onDestroy();
     }
 
@@ -824,8 +841,22 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
                 enterStationList();
                 break;
 
+            case R.id.fm_headset:
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    if (!MediaRouter2.getInstance(this).showSystemOutputSwitcher()) {
+                        Log.w(TAG, "Unable to show system output switcher");
+                    }
+                    return true;
+                }
+                break;
+
             case R.id.earphone_menu:
                 setSpeakerPhoneOn(false);
+                invalidateOptionsMenu();
+                break;
+
+            case R.id.bluetooth_menu:
+                mService.setBluetoothOutput();
                 invalidateOptionsMenu();
                 break;
 
@@ -984,10 +1015,17 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
 
     private void toggleSpeaker(boolean isSpeaker) {
         if (mMenuItemHeadset != null) {
-            mMenuItemHeadset.setIcon(isSpeaker ? R.drawable.btn_fm_speaker_selector
+            int route = mService != null ? mService.getOutputRoute()
+                    : isSpeaker ? FmAudio.OUTPUT_SPEAKER : FmAudio.OUTPUT_HEADPHONES;
+            int label = route == FmAudio.OUTPUT_BLUETOOTH
+                    ? R.string.optmenu_bluetooth
+                    : route == FmAudio.OUTPUT_SPEAKER
+                    ? R.string.optmenu_speaker : R.string.optmenu_earphone;
+            mMenuItemHeadset.setIcon(route == FmAudio.OUTPUT_SPEAKER
+                    ? R.drawable.btn_fm_speaker_selector
                     : R.drawable.btn_fm_headset_selector);
-            mMenuItemHeadset.setContentDescription(getString(isSpeaker ? R.string.optmenu_speaker
-                    : R.string.optmenu_earphone));
+            mMenuItemHeadset.setTitle(label);
+            mMenuItemHeadset.setContentDescription(getString(label));
         }
     }
 
@@ -1040,8 +1078,18 @@ public class FmMainActivity extends Activity implements FmFavoriteEditDialog.Edi
             // if power down by other app, should disable station list, over
             // menu
             mMenuItemStationlList.setEnabled(enabled);
-            // If BT headset is in use, need to disable speaker/earphone switching menu.
-            mMenuItemHeadset.setEnabled(enabled && !mService.isBluetoothHeadsetInUse());
+            mMenuItemHeadset.setEnabled(enabled);
+            if (mService != null && mMenuItemHeadset.hasSubMenu()) {
+                int route = mService.getOutputRoute();
+                Menu outputMenu = mMenuItemHeadset.getSubMenu();
+                outputMenu.findItem(R.id.bluetooth_menu)
+                        .setVisible(mService.hasBluetoothOutput());
+                int selected = route == FmAudio.OUTPUT_BLUETOOTH
+                        ? R.id.bluetooth_menu
+                        : route == FmAudio.OUTPUT_SPEAKER
+                        ? R.id.speaker_menu : R.id.earphone_menu;
+                outputMenu.findItem(selected).setChecked(true);
+            }
         }
     }
 

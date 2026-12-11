@@ -3,10 +3,13 @@
 package com.android.fmradio;
 
 import android.media.AudioAttributes;
+import android.media.AudioDeviceCallback;
+import android.media.AudioRouting;
 import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioTrack;
+import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.util.Log;
@@ -28,6 +31,23 @@ final class FmAudio {
     private final AudioManager audioManager;
     private Playback playback;
     private boolean speaker;
+    private boolean bluetooth;
+
+    static final int OUTPUT_HEADPHONES = 0;
+    static final int OUTPUT_SPEAKER = 1;
+    static final int OUTPUT_BLUETOOTH = 2;
+
+    private final AudioDeviceCallback deviceCallback = new AudioDeviceCallback() {
+        @Override
+        public void onAudioDevicesAdded(AudioDeviceInfo[] devices) {
+            refreshOutput();
+        }
+
+        @Override
+        public void onAudioDevicesRemoved(AudioDeviceInfo[] devices) {
+            refreshOutput();
+        }
+    };
 
     FmAudio(FmService service, AudioManager audioManager) {
         this.service = service;
@@ -40,17 +60,71 @@ final class FmAudio {
 
     synchronized void init(boolean speaker) {
         this.speaker = speaker;
+        audioManager.registerAudioDeviceCallback(deviceCallback, null);
     }
 
     synchronized void setSpeaker(boolean speaker) {
         this.speaker = speaker;
-        if (playback != null && playback.track != null) {
-            playback.track.setPreferredDevice(preferredOutput());
-        }
+        bluetooth = false;
+        refreshOutput();
     }
 
     synchronized boolean isSpeaker() {
         return speaker;
+    }
+
+    synchronized boolean hasBluetoothOutput() {
+        return findBluetoothOutput() != null;
+    }
+
+    synchronized int getOutputRoute() {
+        if (playback != null && playback.track != null) {
+            AudioDeviceInfo device = playback.track.getRoutedDevice();
+            if (device != null) {
+                switch (device.getType()) {
+                    case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER:
+                        return OUTPUT_SPEAKER;
+                    case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
+                    case AudioDeviceInfo.TYPE_BLE_HEADSET:
+                    case AudioDeviceInfo.TYPE_BLE_SPEAKER:
+                    case AudioDeviceInfo.TYPE_HEARING_AID:
+                        return OUTPUT_BLUETOOTH;
+                    case AudioDeviceInfo.TYPE_WIRED_HEADSET:
+                    case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
+                        return OUTPUT_HEADPHONES;
+                }
+            }
+        }
+        if (bluetooth && hasBluetoothOutput()) return OUTPUT_BLUETOOTH;
+        return speaker ? OUTPUT_SPEAKER : OUTPUT_HEADPHONES;
+    }
+
+    synchronized boolean setBluetoothOutput() {
+        if (!hasBluetoothOutput()) return false;
+        speaker = false;
+        bluetooth = true;
+        refreshOutput();
+        return true;
+    }
+
+    private synchronized void refreshOutput() {
+        // Modern Android manages media routing through MediaRouter2.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            if (playback != null && playback.track != null) {
+                playback.track.setPreferredDevice(null);
+            }
+            return;
+        }
+        if (bluetooth && !hasBluetoothOutput()) {
+            bluetooth = false;
+        }
+        if (playback != null && playback.track != null) {
+            AudioDeviceInfo device = preferredOutput();
+            boolean success = playback.track.setPreferredDevice(device);
+            Log.d(TAG, "Preferred output: "
+                    + (device == null ? "default" : device.getType())
+                    + ", accepted=" + success);
+        }
     }
 
     void forceHeadset() {
@@ -72,6 +146,7 @@ final class FmAudio {
     void onRecordingStopped() {}
 
     void release() {
+        audioManager.unregisterAudioDeviceCallback(deviceCallback);
         setEnabled(false);
     }
 
@@ -88,10 +163,35 @@ final class FmAudio {
         }
     }
 
+    private AudioDeviceInfo findBluetoothOutput() {
+        for (AudioDeviceInfo device :
+                audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            switch (device.getType()) {
+                case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
+                case AudioDeviceInfo.TYPE_BLE_HEADSET:
+                case AudioDeviceInfo.TYPE_BLE_SPEAKER:
+                case AudioDeviceInfo.TYPE_HEARING_AID:
+                    return device;
+            }
+        }
+        return null;
+    }
+
     private AudioDeviceInfo preferredOutput() {
-        if (speaker) {
-            for (AudioDeviceInfo device : audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
-                if (device.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) return device;
+        if (bluetooth) {
+            AudioDeviceInfo device = findBluetoothOutput();
+            if (device != null) return device;
+        }
+
+        for (AudioDeviceInfo device :
+                audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            int type = device.getType();
+            if (speaker && type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
+                return device;
+            }
+            if (!speaker && (type == AudioDeviceInfo.TYPE_WIRED_HEADSET
+                    || type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES)) {
+                return device;
             }
         }
         return null;
@@ -139,14 +239,42 @@ final class FmAudio {
                     synchronized (FmAudio.this) {
                         if (stopped) return;
                         track = output;
-                        output.setPreferredDevice(preferredOutput());
+                        output.addOnRoutingChangedListener(
+                                (AudioRouting.OnRoutingChangedListener) routing -> {
+                                    AudioDeviceInfo device = routing.getRoutedDevice();
+                                    Log.d(TAG, "Actual output: "
+                                            + (device == null ? "none" : device.getType()));
+                                    service.onFmOutputChanged();
+                                }, null);
+                        if (Build.VERSION.SDK_INT
+                                < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                            output.setPreferredDevice(preferredOutput());
+                        } else {
+                            output.setPreferredDevice(null);
+                        }
                         output.play();
                     }
                     byte[] buffer = new byte[BUFFER_BYTES];
                     while (!stopped) {
                         int bytes = pcm.readNBytes(buffer, 0, buffer.length);
-                        if (bytes != buffer.length || stopped) break;
-                        if (output.write(buffer, 0, bytes) != bytes) break;
+                        if (stopped) break;
+                        if (bytes != buffer.length) {
+                            Log.w(TAG, "FM capture ended: short read " + bytes);
+                            break;
+                        }
+                        int offset = 0;
+                        int retries = 0;
+                        while (!stopped && offset < bytes) {
+                            int written = output.write(buffer, offset, bytes - offset);
+                            if (written > 0) {
+                                offset += written;
+                                retries = 0;
+                            } else if (written == 0 && retries++ < 10) {
+                                android.os.SystemClock.sleep(10);
+                            } else {
+                                throw new IOException("AudioTrack write failed: " + written);
+                            }
+                        }
                     }
                 }
             } catch (IOException | IllegalStateException | IllegalArgumentException error) {

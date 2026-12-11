@@ -22,8 +22,6 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothProfile;
 import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
 import android.content.ContentValues;
@@ -451,11 +449,27 @@ public class FmService extends Service implements FmRecorder.OnRecorderStateChan
      * Check if BT headset is connected
      * @return true if current is playing with BT headset
      */
-    public boolean isBluetoothHeadsetInUse() {
-        BluetoothAdapter btAdapter = BluetoothAdapter.getDefaultAdapter();
-        int a2dpState = btAdapter.getProfileConnectionState(BluetoothProfile.HEADSET);
-        return (BluetoothProfile.STATE_CONNECTED == a2dpState
-                || BluetoothProfile.STATE_CONNECTING == a2dpState);
+    public boolean hasBluetoothOutput() {
+        return mAudio.hasBluetoothOutput();
+    }
+
+    public int getOutputRoute() {
+        return mAudio.getOutputRoute();
+    }
+
+    void onFmOutputChanged() {
+        Bundle bundle = new Bundle(2);
+        bundle.putInt(FmListener.CALLBACK_FLAG,
+                FmListener.LISTEN_SPEAKER_MODE_CHANGED);
+        bundle.putBoolean(FmListener.KEY_IS_SPEAKER_MODE,
+                getOutputRoute() == FmAudio.OUTPUT_SPEAKER);
+        notifyActivityStateChanged(bundle);
+    }
+
+    public void setBluetoothOutput() {
+        if (mAudio.setBluetoothOutput()) {
+            mIsSpeakerUsed = false;
+        }
     }
 
     /**

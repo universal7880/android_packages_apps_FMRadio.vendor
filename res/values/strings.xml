@@ -113,4 +113,5 @@
     <string name="toast_listen">LISTEN</string>
     <!-- Snackbar message shown after we rename a favorite station [CHAR LIMIT=50] -->
     <string name="toast_station_renamed">The station has been renamed</string>
+    <string name="optmenu_bluetooth">Bluetooth headphones</string>
 </resources>
